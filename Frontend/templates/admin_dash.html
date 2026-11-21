@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block nav_links %}
+<a href="{{ url_for('admin_dash') }}">Dashboard</a>
+<a href="{{ url_for('manage_examination') }}">Manage Exams & Slots</a>
+<a href="{{ url_for('login') }}">Logout</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid">
+    <div class="stat-box">
+        <h4>Total Courses</h4>
+        <p>{{ courses|length }}</p>
+    </div>
+    <div class="stat-box">
+        <h4>Total Examinations</h4>
+        <p>{{ examinations|length }}</p>
+    </div>
+    <div class="stat-box">
+        <h4>Total Examiners</h4>
+        <p>{{ examiners|length }}</p>
+    </div>
+    <div class="stat-box">
+        <h4>Total Students</h4>
+        <p>{{ students|length }}</p>
+    </div>
+</div>
+
+<!-- Search Bar -->
+<div class="box">
+    <h3>Search Students, Examiners, Examinations, or Bookings</h3>
+    <form method="GET" action="{{ url_for('admin_dash') }}" class="form-row">
+        <input type="text" name="q" placeholder="Enter Name or ID..." value="{{ search_results.q if search_results else '' }}" style="flex: 1;">
+        <button type="submit" class="btn">Search</button>
+        <a href="{{ url_for('admin_dash') }}" class="btn btn-gray">Clear</a>
+    </form>
+
+    {% if search_results %}
+        <p style="margin-top: 8px;"><strong>Users Found:</strong>
+            {% for u in search_results.users %}[ID: {{ u.id }} - {{ u.username }} ({{ u.role }} )] {% else %}None{% endfor %}
+        </p>
+        <p><strong>Examinations Found:</strong>
+            {% for e in search_results.exams %}[ID: {{ e.id }} - {{ e.ex_name }}] {% else %}None{% endfor %}
+        </p>
+        <p><strong>Bookings Found:</strong>
+            {% for b in search_results.bookings %}[Booking ID: {{ b.id }} - Student ID: {{ b.student_id }}] {% else %}None{% endfor %}
+        </p>
+    {% endif %}
+</div>
+
+<!-- Course Management -->
+<div class="box">
+    <h3>Manage Courses</h3>
+    <form method="POST" action="{{ url_for('add_course') }}" class="form-row">
+        <input type="text" name="code" placeholder="Course Code (e.g. CS101)" required>
+        <input type="text" name="name" placeholder="Course Name" required>
+        <input type="text" name="description" placeholder="Description" required>
+        <select name="status">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+        </select>
+        <button type="submit" class="btn btn-green">Add Course</button>
+    </form>
+
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Actions (Edit / Delete)</th>
+        </tr>
+        {% for c in courses %}
+        <tr>
+            <td>{{ c.id }}</td>
+            <td>{{ c.c_code }}</td>
+            <td>{{ c.c_name }}</td>
+            <td>{{ c.description }}</td>
+            <td><span class="badge">{{ c.status }}</span></td>
+            <td>
+                <form method="POST" action="{{ url_for('edit_course', course_id=c.id) }}" class="inline-form">
+                    <input type="text" name="name" value="{{ c.c_name }}" style="width:110px;">
+                    <input type="text" name="status" value="{{ c.status }}" style="width:70px;">
+                    <button type="submit" class="btn">Update</button>
+                </form>
+                <form method="POST" action="{{ url_for('delete_course') }}" class="inline-form">
+                    <input type="hidden" name="code" value="{{ c.c_code }}">
+                    <button type="submit" class="btn btn-red">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<!-- Examiner Approval & Management -->
+<div class="box">
+    <h3>Examiners (Approve / Deactivate)</h3>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+        {% for ex in examiners %}
+        <tr>
+            <td>{{ ex.id }}</td>
+            <td>{{ ex.username }}</td>
+            <td>{{ ex.email }}</td>
+            <td>{{ ex.profile.department if ex.profile else 'General' }}</td>
+            <td>
+                {% if ex.approved %}
+                    <span class="badge badge-green">Approved</span>
+                {% else %}
+                    <span class="badge badge-red">Pending / Deactivated</span>
+                {% endif %}
+            </td>
+            <td>
+                <form method="POST" action="{{ url_for('approve_examiner', user_id=ex.id) }}">
+                    <button type="submit" class="btn">
+                        {{ 'Deactivate' if ex.approved else 'Approve' }}
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<!-- Registered Students -->
+<div class="box">
+    <h3>All Registered Students</h3>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Phone</th>
+        </tr>
+        {% for st in students %}
+        <tr>
+            <td>{{ st.id }}</td>
+            <td>{{ st.username }}</td>
+            <td>{{ st.email }}</td>
+            <td>{{ st.phone_no }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

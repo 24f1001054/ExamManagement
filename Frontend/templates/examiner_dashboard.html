@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block nav_links %}
+<span>Examiner: <strong>{{ examiner.username }}</strong></span>
+<a href="{{ url_for('login') }}">Logout</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid">
+    <div class="stat-box">
+        <h4>Open Examinations</h4>
+        <p>{{ all_open_exams|length }}</p>
+    </div>
+    <div class="stat-box">
+        <h4>My Created Slots</h4>
+        <p>{{ created_slots|length }}</p>
+    </div>
+    <div class="stat-box">
+        <h4>Students Booked</h4>
+        <p>{{ total_booking }}</p>
+    </div>
+    <div class="stat-box">
+        <h4>Pending Evaluations</h4>
+        <p>{{ pending_count }}</p>
+    </div>
+</div>
+
+<!-- Create Examination Slot -->
+<div class="box">
+    <h3>Create Examination Slot</h3>
+    <form method="POST" action="{{ url_for('create_slot', examiner_id=examiner.id) }}" class="form-row">
+        <select name="exam_id" required>
+            <option value="">Select Examination</option>
+            {% for ex in all_open_exams %}
+            <option value="{{ ex.id }}">{{ ex.ex_name }} (Valid: {{ ex.slot_start }} to {{ ex.slot_end }})</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="date" required>
+        <input type="time" name="start_time" required>
+        <input type="time" name="end_time" required>
+        <input type="number" name="max_capacity" placeholder="Max Capacity" required style="width:130px;">
+        <button type="submit" class="btn btn-green">Create Slot</button>
+    </form>
+</div>
+
+<!-- Created Slots & Update Before Booking -->
+<div class="box">
+    <h3>My Examination Slots (Editable before students book)</h3>
+    <table>
+        <tr>
+            <th>Slot ID</th>
+            <th>Exam</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Seats (Avail/Max)</th>
+            <th>Update Slot</th>
+        </tr>
+        {% for s in created_slots %}
+        <tr>
+            <td>{{ s.id }}</td>
+            <td>{{ s.examination.ex_name }}</td>
+            <td>{{ s.date }}</td>
+            <td>{{ s.start_time }} - {{ s.end_time }}</td>
+            <td>{{ s.available_seat }} / {{ s.max_capacity }}</td>
+            <td>
+                <form method="POST" action="{{ url_for('update_slot', examiner_id=examiner.id, slot_id=s.id) }}" class="inline-form">
+                    <input type="date" name="date" value="{{ s.date }}" required>
+                    <input type="time" name="start_time" value="{{ s.start_time.strftime('%H:%M') }}" required>
+                    <input type="time" name="end_time" value="{{ s.end_time.strftime('%H:%M') }}" required>
+                    <input type="number" name="max_capacity" value="{{ s.max_capacity }}" style="width:70px;" required>
+                    <button type="submit" class="btn">Update</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<!-- Booked Students & Rubric Evaluation -->
+<div class="box">
+    <h3>Booked Students & Evaluation</h3>
+    <table>
+        <tr>
+            <th>Booking ID</th>
+            <th>Student</th>
+            <th>Exam & Rubric</th>
+            <th>Slot Date</th>
+            <th>Status</th>
+            <th>Submit Marks & Remarks</th>
+        </tr>
+        {% for b in bookings %}
+        <tr>
+            <td>{{ b.id }}</td>
+            <td>{{ b.user.username }} ({{ b.user.email }})</td>
+            <td>
+                <strong>{{ b.slot.examination.ex_name }}</strong><br>
+                {% if b.slot.examination.rubrics %}
+                    Rubric: {{ b.slot.examination.rubrics.criterion_name }} (Max: {{ b.slot.examination.rubrics.max_mark }})
+                {% else %}
+                    Max Marks: {{ b.slot.examination.max_mark }}
+                {% endif %}
+            </td>
+            <td>{{ b.slot.date }}</td>
+            <td><span class="badge">{{ b.evalution_status }}</span></td>
+            <td>
+                <form method="POST" action="{{ url_for('evaluate_student', examiner_id=examiner.id, booking_id=b.id) }}" class="inline-form">
+                    <input type="number" name="marks" placeholder="Marks" value="{{ b.marks if b.marks is not none else '' }}" required style="width:80px;">
+                    <input type="text" name="remarks" placeholder="Remarks" value="{{ b.remarks if b.remarks else '' }}" required>
+                    <button type="submit" class="btn btn-green">Submit</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

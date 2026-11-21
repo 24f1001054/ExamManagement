@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block nav_links %}
+<a href="{{ url_for('admin_dash') }}">Dashboard</a>
+<a href="{{ url_for('manage_examination') }}">Manage Exams & Slots</a>
+<a href="{{ url_for('login') }}">Logout</a>
+{% endblock %}
+
+{% block content %}
+<!-- Create Examination -->
+<div class="box">
+    <h3>Create Examination & Timelines</h3>
+    <form method="POST" action="{{ url_for('create_examination') }}">
+        <div class="form-row">
+            <select name="course_id" required>
+                <option value="">Select Course</option>
+                {% for c in courses %}
+                <option value="{{ c.id }}">{{ c.c_code }} - {{ c.c_name }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" name="exam_name" placeholder="Exam Name" required>
+            <input type="text" name="exam_type" placeholder="Type (Viva/Assessment)" value="Assessment" required>
+            <input type="number" name="duration" placeholder="Duration (mins)" required style="width:130px;">
+            <input type="number" name="max_marks" placeholder="Max Marks" value="100" required style="width:110px;">
+        </div>
+        <div class="form-row">
+            <label>Slot Creation Start: <input type="date" name="slot_start" required></label>
+            <label>Slot Creation End: <input type="date" name="slot_end" required></label>
+            <label>Booking Start: <input type="date" name="booking_start" required></label>
+            <label>Booking End: <input type="date" name="booking_end" required></label>
+            <select name="status">
+                <option value="Draft">Draft</option>
+                <option value="Slot Creation">Slot Creation</option>
+                <option value="Booking Open">Booking Open</option>
+                <option value="Closed">Closed</option>
+                <option value="Completed">Completed</option>
+            </select>
+            <button type="submit" class="btn btn-green">Create Exam</button>
+        </div>
+    </form>
+</div>
+
+<!-- List & Manage Examinations -->
+<div class="box">
+    <h3>All Examinations</h3>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Course</th>
+            <th>Exam Name</th>
+            <th>Timelines (Slot / Booking)</th>
+            <th>Rubric</th>
+            <th>Slot Creation</th>
+            <th>Update / Delete</th>
+        </tr>
+        {% for ex in exams %}
+        <tr>
+            <td>{{ ex.id }}</td>
+            <td>{{ ex.course.c_code if ex.course else ex.course_id }}</td>
+            <td>{{ ex.ex_name }} ({{ ex.duration }}m, {{ ex.max_mark }} marks)</td>
+            <td>
+                Slots: {{ ex.slot_start }} to {{ ex.slot_end }}<br>
+                Booking: {{ ex.booking_start }} to {{ ex.booking_end }}
+            </td>
+            <td>
+                {% if ex.rubrics %}
+                    {{ ex.rubrics.criterion_name }} ({{ ex.rubrics.weightage }}%)
+                {% else %}
+                    No Rubric
+                {% endif %}
+            </td>
+            <td>
+                <form method="POST" action="{{ url_for('toogle_exam_slot', exam_id=ex.id) }}">
+                    <button type="submit" class="btn {{ 'btn-green' if ex.slot_booking_open else 'btn-red' }}">
+                        {{ 'Open (Click to Close)' if ex.slot_booking_open else 'Closed (Click to Open)' }}
+                    </button>
+                </form>
+            </td>
+            <td>
+                <form method="POST" action="{{ url_for('update_examination', exam_id=ex.id) }}" class="inline-form">
+                    <input type="text" name="exam_name" value="{{ ex.ex_name }}" style="width:90px;">
+                    <input type="hidden" name="duration" value="{{ ex.duration }}">
+                    <input type="hidden" name="max_marks" value="{{ ex.max_mark }}">
+                    <select name="status">
+                        <option value="{{ ex.status }}">{{ ex.status }}</option>
+                        <option value="Slot Creation">Slot Creation</option>
+                        <option value="Booking Open">Booking Open</option>
+                        <option value="Closed">Closed</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    <button type="submit" class="btn">Save</button>
+                </form>
+                <form method="POST" action="{{ url_for('delete_examination', exam_id=ex.id) }}" class="inline-form">
+                    <button type="submit" class="btn btn-red">X</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<!-- Create / Update Examination Rubric -->
+<div class="box">
+    <h3>Create / Update Examination Rubric</h3>
+    <form method="POST" action="{{ url_for('create_rubric') }}" class="form-row">
+        <select name="exam_id" required>
+            <option value="">Select Exam</option>
+            {% for ex in exams %}
+            <option value="{{ ex.id }}">{{ ex.ex_name }}</option>
+            {% endfor %}
+        </select>
+        <input type="text" name="criterion_name" placeholder="Criterion Name" required>
+        <input type="number" name="max_mark" placeholder="Max Marks" value="100" required>
+        <input type="number" step="0.1" name="weightage" placeholder="Weightage (%)" value="100" required>
+        <input type="text" name="description" placeholder="Rubric Description">
+        <button type="submit" class="btn btn-green">Save Rubric</button>
+    </form>
+</div>
+
+<!-- All Examination Slots & Change Examiner -->
+<div class="box">
+    <h3>All Examination Slots (Toggle Student Booking & Reassign Examiner)</h3>
+    <table>
+        <tr>
+            <th>Slot ID</th>
+            <th>Exam</th>
+            <th>Examiner</th>
+            <th>Date & Time</th>
+            <th>Seats (Avail/Max)</th>
+            <th>Student Booking</th>
+            <th>Change Examiner</th>
+        </tr>
+        {% for s in slots %}
+        <tr>
+            <td>{{ s.id }}</td>
+            <td>{{ s.examination.ex_name }}</td>
+            <td>{{ s.examiner.username }}</td>
+            <td>{{ s.date }} ({{ s.start_time }} - {{ s.end_time }})</td>
+            <td>{{ s.available_seat }} / {{ s.max_capacity }}</td>
+            <td>
+                <form method="POST" action="{{ url_for('toogle_slot_booking', slot_id=s.id) }}">
+                    <button type="submit" class="btn {{ 'btn-green' if s.booking_status else 'btn-red' }}">
+                        {{ 'Open' if s.booking_status else 'Closed' }}
+                    </button>
+                </form>
+            </td>
+            <td>
+                <form method="POST" action="{{ url_for('change_examiner', slot_id=s.id) }}" class="inline-form">
+                    <select name="examiner_id" required>
+                        {% for ex in examiners %}
+                        <option value="{{ ex.id }}" {% if ex.id == s.examiner_id %}selected{% endif %}>{{ ex.username }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn">Assign</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<!-- All Bookings & Reschedule -->
+<div class="box">
+    <h3>All Student Bookings & Reschedule</h3>
+    <table>
+        <tr>
+            <th>Booking ID</th>
+            <th>Student</th>
+            <th>Exam & Slot</th>
+            <th>Status</th>
+            <th>Score</th>
+            <th>Reschedule to Slot</th>
+        </tr>
+        {% for b in bookings %}
+        <tr>
+            <td>{{ b.id }}</td>
+            <td>{{ b.user.username }} (ID: {{ b.student_id }})</td>
+            <td>{{ b.slot.examination.ex_name }} | Slot #{{ b.slot.id }} ({{ b.slot.date }})</td>
+            <td><span class="badge">{{ b.evalution_status }}</span></td>
+            <td>{{ b.marks if b.marks is not none else '-' }}</td>
+            <td>
+                <form method="POST" action="{{ url_for('reschedule_booking', booking_id=b.id) }}" class="inline-form">
+                    <select name="new_slot_id" required>
+                        {% for s in slots %}
+                        <option value="{{ s.id }}">Slot #{{ s.id }} - {{ s.examination.ex_name }} ({{ s.date }})</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn">Reschedule</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

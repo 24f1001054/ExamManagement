@@ -4,6 +4,7 @@ from datetime import datetime, timezone, time, date
 db = SQLAlchemy()
 
 
+
 class User(db.Model):
     __tablename__ = "user"
 
